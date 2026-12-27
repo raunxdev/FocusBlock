@@ -135,11 +135,17 @@ fun StatisticsScreen(
                     color = scheme.onBackground,
                 )
                 Spacer(Modifier.height(6.dp))
+                val totalBlocked = totalAdsInRange + totalAttemptsInRange
+                val totalPop = rememberBadgePopScale(totalBlocked)
                 Text(
-                    text = "${totalAdsInRange + totalAttemptsInRange} blocked",
+                    text = "$totalBlocked blocked",
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onBackground,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = totalPop
+                        scaleY = totalPop
+                    },
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(
@@ -151,6 +157,23 @@ fun StatisticsScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 DualUsageChart(bars = bars)
+            }
+        }
+
+        item {
+            val totalRange = totalAdsInRange + totalAttemptsInRange
+            val avgLabel = if (bars.isNotEmpty()) {
+                val avg = totalRange.toFloat() / bars.size
+                if (avg >= 10f) "${avg.toInt()}" else String.format("%.1f", avg)
+            } else "0"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KpiMiniCard("TOTAL", totalRange.toString(), scheme.onSurface, Modifier.weight(1f))
+                KpiMiniCard("ADS", totalAdsInRange.toString(), scheme.primary, Modifier.weight(1f))
+                KpiMiniCard("ATTEMPTS", totalAttemptsInRange.toString(), Palette.Blue, Modifier.weight(1f))
+                KpiMiniCard("AVG", avgLabel, scheme.onSurfaceVariant, Modifier.weight(1f))
             }
         }
 
@@ -335,10 +358,46 @@ private fun DualUsageChart(bars: List<DualBar>) {
     val density = LocalDensity.current
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Dedicated Y-axis gutter (Fishy RatingChart style — never overlaps the curve)
+            Column(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(210.dp)
+                    .padding(top = 14.dp, bottom = 10.dp, end = 6.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End,
+            ) {
+                val yMid = (maxVal / 2f).roundToInt()
+                Text(
+                    text = "$maxVal",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    text = "$yMid",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    text = "0",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                )
+            }
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(210.dp)
                 .pointerInput(bars) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -531,13 +590,14 @@ private fun DualUsageChart(bars: List<DualBar>) {
                 }
             }
         }
+        }
 
         Spacer(Modifier.height(4.dp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp),
+                .padding(start = 28.dp, end = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             bars.forEachIndexed { idx, bar ->
@@ -694,5 +754,47 @@ private fun buildDualBars(state: BlockState, range: StatsRange): List<DualBar> {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun KpiMiniCard(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(14.dp)
+    val pop = rememberBadgePopScale(value)
+    Column(
+        modifier = modifier
+            .shadow(6.dp, shape, false, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.55f))
+            .clip(shape)
+            .background(scheme.surface)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurfaceVariant,
+            letterSpacing = 0.6.sp,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = value,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = valueColor,
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            maxLines = 1,
+            modifier = Modifier.graphicsLayer {
+                scaleX = pop
+                scaleY = pop
+            },
+        )
     }
 }

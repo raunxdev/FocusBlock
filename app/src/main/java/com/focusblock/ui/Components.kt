@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import com.focusblock.ui.theme.LocalAccentPreset
 import com.focusblock.ui.theme.LocalIsDarkTheme
 import com.focusblock.ui.theme.greenGradientBrush
 import kotlinx.coroutines.Dispatchers
@@ -1429,12 +1430,14 @@ fun ReadoutSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     readoutText: String,
     modifier: Modifier = Modifier,
+    showTicks: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
     var dragging by remember { mutableStateOf(false) }
     val isDark = LocalIsDarkTheme.current
+    val accent = LocalAccentPreset.current
     val thumbRadius by animateDpAsState(
         targetValue = if (dragging) 10.dp else 8.dp,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.72f),
@@ -1493,7 +1496,10 @@ fun ReadoutSlider(
                     cap = StrokeCap.Round,
                 )
                 // Active track
-                val activeBrush = greenGradientBrush(darkTheme = isDark)
+                val activeBrush = greenGradientBrush(
+                    darkTheme = isDark,
+                    accent = accent,
+                )
                 drawLine(
                     brush = activeBrush,
                     start = Offset(startX, cy),
@@ -1501,6 +1507,18 @@ fun ReadoutSlider(
                     strokeWidth = trackH,
                     cap = StrokeCap.Round,
                 )
+                // Optional subtle step tick dots (Fishy RangeSlider style)
+                if (showTicks) {
+                    val tickCount = 6
+                    for (t in 0..tickCount) {
+                        val tx = startX + (t.toFloat() / tickCount) * (endX - startX)
+                        drawCircle(
+                            color = if (tx <= activeW) Color.Black.copy(alpha = 0.25f) else scheme.onSurface.copy(alpha = 0.22f),
+                            radius = 1.5.dp.toPx(),
+                            center = Offset(tx, cy),
+                        )
+                    }
+                }
                 // Thumb halo when dragging
                 val r = thumbRadius.toPx()
                 if (dragging) {
@@ -1569,11 +1587,12 @@ fun Tactile3DButton(
         animationSpec = tween(durationMillis = 60),
         label = "tactile3dPress",
     )
+    val accent = LocalAccentPreset.current
     val shape = RoundedCornerShape(cornerRadius)
-    val lipColor = if (enabled) Color(0xFF457524) else Color(0xFF2B2F2B)
+    val lipColor = if (enabled) accent.lip else Color(0xFF2B2F2B)
     val faceBrush = if (enabled) {
         Brush.verticalGradient(
-            colors = listOf(Color(0xFF96CE58), Color(0xFF6FA63B)),
+            colors = listOf(accent.light, accent.dark),
         )
     } else {
         Brush.verticalGradient(
@@ -1644,4 +1663,94 @@ fun Tactile3DButton(
             }
         }
     }
+}
+
+/**
+ * Chunky beveled secondary button inspired by Fishy's `cc-btn-secondary`:
+ * pairs naturally beside [Tactile3DButton] for Cancel / Reset actions.
+ */
+@Composable
+fun TactileSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 48.dp,
+    cornerRadius: Dp = 11.dp,
+    lipHeight: Dp = 3.dp,
+    fontSize: androidx.compose.ui.unit.TextUnit = 14.sp,
+    horizontalPadding: Dp = 16.dp,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val accent = LocalAccentPreset.current
+    val scheme = MaterialTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateDpAsState(
+        targetValue = if (pressed) lipHeight - 0.5.dp else 0.dp,
+        animationSpec = tween(durationMillis = 60),
+        label = "tactileSecondaryPress",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+    val lipColor = if (isDark) Color(0xFF0A0D0A) else Color(0xFFCBD4C5)
+    val faceColor = if (isDark) Color(0xFF232923) else Color(0xFFEEF3EA)
+    val topHighlight = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.65f)
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(shape)
+            .background(lipColor)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = lipHeight)
+                .offset(y = pressOffset)
+                .clip(shape)
+                .background(faceColor)
+                .drawWithContent {
+                    drawContent()
+                    drawLine(
+                        color = topHighlight,
+                        start = Offset(cornerRadius.toPx() * 0.5f, 1.dp.toPx()),
+                        end = Offset(size.width - cornerRadius.toPx() * 0.5f, 1.dp.toPx()),
+                        strokeWidth = 1.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+                .padding(horizontal = horizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                color = scheme.onSurface,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Spring pop-in scale animation inspired by Fishy's `badge-pop` keyframe.
+ * Re-triggers smoothly whenever [triggerKey] changes.
+ */
+@Composable
+fun rememberBadgePopScale(triggerKey: Any?): Float {
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(triggerKey) {
+        scale.snapTo(0.72f)
+        scale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.52f, stiffness = 520f),
+        )
+    }
+    return scale.value
 }

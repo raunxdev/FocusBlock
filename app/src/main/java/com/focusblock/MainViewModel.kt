@@ -163,6 +163,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { store.setThemeMode(mode) }
     }
 
+    fun setAccentTheme(accent: String) {
+        viewModelScope.launch { store.setAccentTheme(accent) }
+    }
+
     fun setBlockScreen(config: BlockScreenConfig) {
         viewModelScope.launch {
             store.setBlockScreen(config)

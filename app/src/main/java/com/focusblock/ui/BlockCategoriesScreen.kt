@@ -743,67 +743,64 @@ private fun StrictModeDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        durations.forEachIndexed { idx, pair ->
-                            var visible by remember { mutableStateOf(false) }
-                            LaunchedEffect(Unit) {
-                                delay(idx * 25L)
-                                visible = true
-                            }
-                            val alpha by animateFloatAsState(
-                                targetValue = if (visible) 1f else 0f,
-                                animationSpec = tween(160),
-                                label = "strictItemAlpha",
-                            )
-                            val offsetY by animateFloatAsState(
-                                targetValue = if (visible) 0f else 14f,
-                                animationSpec = tween(160),
-                                label = "strictItemY",
-                            )
-
+                        durations.chunked(2).forEach { rowPairs ->
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer {
-                                        this.alpha = alpha
-                                        translationY = offsetY
-                                    }
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { pendingConfirm = pair }
-                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
+                                rowPairs.forEachIndexed { colIdx, pair ->
+                                    val isRecommended = pair.second == 4L * 60L * 60_000L
+                                    val cardShape = RoundedCornerShape(12.dp)
+                                    Column(
                                         modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(scheme.primary.copy(alpha = 0.14f)),
-                                        contentAlignment = Alignment.Center,
+                                            .weight(1f)
+                                            .clip(cardShape)
+                                            .background(
+                                                if (isRecommended) scheme.primary.copy(alpha = 0.14f)
+                                                else scheme.onSurface.copy(alpha = 0.05f),
+                                            )
+                                            .border(
+                                                width = if (isRecommended) 1.5.dp else 1.dp,
+                                                color = if (isRecommended) scheme.primary.copy(alpha = 0.65f)
+                                                else scheme.onSurface.copy(alpha = 0.10f),
+                                                shape = cardShape,
+                                            )
+                                            .clickable { pendingConfirm = pair }
+                                            .padding(horizontal = 12.dp, vertical = 12.dp),
                                     ) {
-                                        Icon(
-                                            imageVector = if (strictActive) Icons.Outlined.Lock else Icons.Outlined.Schedule,
-                                            contentDescription = null,
-                                            tint = scheme.primary,
-                                            modifier = Modifier.size(18.dp),
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = pair.first,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = scheme.onSurface,
+                                            )
+                                            if (isRecommended) {
+                                                Text(
+                                                    text = "★",
+                                                    fontSize = 11.sp,
+                                                    color = scheme.primary,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = if (strictActive) "Extend lock" else if (isRecommended) "Balanced" else "Full lock",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isRecommended) scheme.primary else scheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(top = 2.dp),
                                         )
                                     }
-                                    Spacer(Modifier.width(14.dp))
-                                    Text(
-                                        text = pair.first,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = scheme.onSurface,
-                                    )
                                 }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = scheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                if (rowPairs.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -850,15 +847,12 @@ private fun StrictModeDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        OutlinedButton(
+                        TactileSecondaryButton(
+                            text = "Cancel",
                             onClick = { pendingConfirm = null },
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp),
-                        ) {
-                            Text("Cancel", color = scheme.onSurface)
-                        }
+                            modifier = Modifier.weight(1f),
+                            height = 48.dp,
+                        )
                         Tactile3DButton(
                             text = if (strictActive) "Extend" else "Lock Now",
                             onClick = {

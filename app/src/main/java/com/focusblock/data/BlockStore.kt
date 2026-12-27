@@ -54,6 +54,7 @@ data class BlockState(
     val recentHistory: List<String> = emptyList(),
     val restartProtection: Boolean = true,
     val themeMode: String = THEME_DARK,
+    val accentTheme: String = "lime",
     val blockTitle: String = DEFAULT_BLOCK_TITLE,
     val blockMessage: String = DEFAULT_BLOCK_MESSAGE,
     val blockButtonText: String = DEFAULT_BLOCK_BUTTON,
@@ -394,6 +395,7 @@ class BlockStore private constructor(private val context: Context) {
         private val KEY_HISTORY = stringPreferencesKey("recent_history")
         private val KEY_RESTART = booleanPreferencesKey("restart_protection")
         private val KEY_THEME = stringPreferencesKey("theme_mode")
+        private val KEY_ACCENT_THEME = stringPreferencesKey("accent_theme")
         private val KEY_BLOCK_TITLE = stringPreferencesKey("block_title")
         private val KEY_BLOCK_MESSAGE = stringPreferencesKey("block_message")
         private val KEY_BLOCK_BUTTON = stringPreferencesKey("block_button_text")
@@ -479,6 +481,7 @@ class BlockStore private constructor(private val context: Context) {
                     .filter { it.isNotBlank() },
                 restartProtection = p[KEY_RESTART] ?: true,
                 themeMode = p[KEY_THEME] ?: BlockState.THEME_DARK,
+                accentTheme = p[KEY_ACCENT_THEME] ?: "lime",
                 blockTitle = p[KEY_BLOCK_TITLE]
                     ?.takeUnless { it == "Website Blocked" }
                     ?: BlockState.DEFAULT_BLOCK_TITLE,
@@ -756,6 +759,10 @@ class BlockStore private constructor(private val context: Context) {
 
     suspend fun setThemeMode(mode: String) {
         context.prefs.edit { it[KEY_THEME] = mode }
+    }
+
+    suspend fun setAccentTheme(accent: String) {
+        context.prefs.edit { it[KEY_ACCENT_THEME] = accent }
     }
 
     suspend fun setBlockScreen(config: BlockScreenConfig) {

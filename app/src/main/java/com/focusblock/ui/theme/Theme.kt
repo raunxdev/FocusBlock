@@ -104,24 +104,154 @@ private val LightScheme = lightColorScheme(
     onError = Color.White,
 )
 
-val LocalIsDarkTheme = compositionLocalOf { true }
+enum class AccentPreset(
+    val key: String,
+    val label: String,
+    val light: Color,
+    val base: Color,
+    val dark: Color,
+    val lip: Color,
+    val gradStartDark: Color,
+    val gradEndDark: Color,
+    val gradStartLight: Color,
+    val gradEndLight: Color,
+    val darkPrimary: Color,
+    val lightPrimary: Color,
+    val darkContainer: Color,
+    val lightContainer: Color,
+) {
+    LIME(
+        key = "lime",
+        label = "Lime",
+        light = Color(0xFF96CE58),
+        base = Color(0xFF81B64C),
+        dark = Color(0xFF6FA63B),
+        lip = Color(0xFF457524),
+        gradStartDark = Color(0xFF80A900),
+        gradEndDark = Color(0xFF009D7B),
+        gradStartLight = Color(0xFF7AD626),
+        gradEndLight = Color(0xFF2B5E0B),
+        darkPrimary = Color(0xFFA8F04F),
+        lightPrimary = Color(0xFF4C8A16),
+        darkContainer = Color(0xFF1B2913),
+        lightContainer = Color(0xFFDBF3C0),
+    ),
+    EMERALD(
+        key = "emerald",
+        label = "Emerald",
+        light = Color(0xFF4BD4A0),
+        base = Color(0xFF22B582),
+        dark = Color(0xFF139468),
+        lip = Color(0xFF0B6244),
+        gradStartDark = Color(0xFF19C38D),
+        gradEndDark = Color(0xFF0A8472),
+        gradStartLight = Color(0xFF1AB881),
+        gradEndLight = Color(0xFF0E6E58),
+        darkPrimary = Color(0xFF45E0A8),
+        lightPrimary = Color(0xFF0F7F5B),
+        darkContainer = Color(0xFF0E2920),
+        lightContainer = Color(0xFFCFF5E6),
+    ),
+    OCEAN(
+        key = "ocean",
+        label = "Ocean",
+        light = Color(0xFF69B4FF),
+        base = Color(0xFF3E8EF7),
+        dark = Color(0xFF2872D6),
+        lip = Color(0xFF194B8F),
+        gradStartDark = Color(0xFF3E8EF7),
+        gradEndDark = Color(0xFF00A6B8),
+        gradStartLight = Color(0xFF3580E8),
+        gradEndLight = Color(0xFF1B56B3),
+        darkPrimary = Color(0xFF66B2FF),
+        lightPrimary = Color(0xFF1E66CC),
+        darkContainer = Color(0xFF102238),
+        lightContainer = Color(0xFFD6E9FF),
+    ),
+    AMETHYST(
+        key = "amethyst",
+        label = "Amethyst",
+        light = Color(0xFFB392FF),
+        base = Color(0xFF8B62F0),
+        dark = Color(0xFF7045D6),
+        lip = Color(0xFF4A2A94),
+        gradStartDark = Color(0xFF966EFF),
+        gradEndDark = Color(0xFF6344D4),
+        gradStartLight = Color(0xFF845AE6),
+        gradEndLight = Color(0xFF532FB0),
+        darkPrimary = Color(0xFFB191FF),
+        lightPrimary = Color(0xFF6438CC),
+        darkContainer = Color(0xFF1F1636),
+        lightContainer = Color(0xFFE7DEFF),
+    ),
+    CORAL(
+        key = "coral",
+        label = "Coral",
+        light = Color(0xFFFF9671),
+        base = Color(0xFFF06A4B),
+        dark = Color(0xFFD14F34),
+        lip = Color(0xFF8F311D),
+        gradStartDark = Color(0xFFFF8661),
+        gradEndDark = Color(0xFFE04843),
+        gradStartLight = Color(0xFFF06546),
+        gradEndLight = Color(0xFFBD3724),
+        darkPrimary = Color(0xFFFF906E),
+        lightPrimary = Color(0xFFC9442A),
+        darkContainer = Color(0xFF331812),
+        lightContainer = Color(0xFFFFDDD4),
+    );
 
-fun greenGradientBrush(darkTheme: Boolean): Brush = Brush.horizontalGradient(
+    companion object {
+        fun fromKey(key: String?): AccentPreset =
+            entries.firstOrNull { it.key == key } ?: LIME
+    }
+}
+
+val LocalIsDarkTheme = compositionLocalOf { true }
+val LocalAccentPreset = compositionLocalOf { AccentPreset.LIME }
+
+fun greenGradientBrush(
+    darkTheme: Boolean,
+    accent: AccentPreset = AccentPreset.LIME,
+): Brush = Brush.horizontalGradient(
     colors = if (darkTheme) {
-        listOf(Color(0xFF80A900), Color(0xFF009D7B))
+        listOf(accent.gradStartDark, accent.gradEndDark)
     } else {
-        listOf(Color(0xFF7AD626), Color(0xFF2B5E0B))
+        listOf(accent.gradStartLight, accent.gradEndLight)
     },
 )
 
 @Composable
-fun FocusBlockTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
+fun accentGradientBrush(): Brush =
+    greenGradientBrush(darkTheme = LocalIsDarkTheme.current, accent = LocalAccentPreset.current)
+
+@Composable
+fun FocusBlockTheme(
+    darkTheme: Boolean = true,
+    accentKey: String = AccentPreset.LIME.key,
+    content: @Composable () -> Unit,
+) {
+    val accent = AccentPreset.fromKey(accentKey)
+    val scheme = if (darkTheme) {
+        DarkScheme.copy(
+            primary = accent.darkPrimary,
+            primaryContainer = accent.darkContainer,
+            onPrimaryContainer = accent.darkPrimary,
+        )
+    } else {
+        LightScheme.copy(
+            primary = accent.lightPrimary,
+            primaryContainer = accent.lightContainer,
+            onPrimaryContainer = accent.lightPrimary,
+        )
+    }
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
+        colorScheme = scheme,
         typography = AppTypography,
     ) {
         CompositionLocalProvider(
             LocalIsDarkTheme provides darkTheme,
+            LocalAccentPreset provides accent,
             LocalTextStyle provides AppTypography.bodyMedium,
         ) {
             content()

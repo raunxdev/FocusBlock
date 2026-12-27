@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +23,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -75,7 +81,7 @@ fun HistoryScreen(
     val todayKey = historyDayKey(now)
     val yesterdayKey = historyDayKey(now - 24L * 60 * 60 * 1000)
 
-    val entries = state.recentHistory.mapNotNull { raw ->
+    val allEntries = state.recentHistory.mapNotNull { raw ->
         val sep = raw.indexOf('|')
         if (sep <= 0) null
         else {
@@ -94,7 +100,90 @@ fun HistoryScreen(
         }
     }
 
+    var selectedTab by remember { mutableStateOf("All") }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var filterOnlyToday by remember { mutableStateOf(false) }
+    var filterOnlySites by remember { mutableStateOf(false) }
+    var filterOnlyApps by remember { mutableStateOf(false) }
+
+    val entries = allEntries.filter { item ->
+        val isSite = item.label.contains('.') && !item.label.contains(' ')
+        val tabMatch = when (selectedTab) {
+            "Today" -> item.dayHeader == "Today"
+            "Sites" -> isSite
+            "Apps" -> !isSite
+            else -> true
+        }
+        val todayMatch = !filterOnlyToday || item.dayHeader == "Today"
+        val typeMatch = when {
+            filterOnlySites && !filterOnlyApps -> isSite
+            filterOnlyApps && !filterOnlySites -> !isSite
+            else -> true
+        }
+        tabMatch && todayMatch && typeMatch
+    }
+
     val grouped = entries.groupBy { it.dayHeader }
+
+    if (showFilterSheet) {
+        var draftToday by remember { mutableStateOf(filterOnlyToday) }
+        var draftSites by remember { mutableStateOf(filterOnlySites) }
+        var draftApps by remember { mutableStateOf(filterOnlyApps) }
+        Dialog(onDismissRequest = { showFilterSheet = false }) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = scheme.surface,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, scheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(22.dp)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                ) {
+                    Text(
+                        text = "Filter history",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    HistoryFilterCheckRow("Today only", draftToday) { draftToday = it }
+                    HistoryFilterCheckRow("Websites & domains", draftSites) { draftSites = it }
+                    HistoryFilterCheckRow("Apps & keywords", draftApps) { draftApps = it }
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TactileSecondaryButton(
+                            text = "Reset",
+                            onClick = {
+                                draftToday = false
+                                draftSites = false
+                                draftApps = false
+                            },
+                            modifier = Modifier.weight(1f),
+                            height = 46.dp,
+                        )
+                        Tactile3DButton(
+                            text = "Apply",
+                            onClick = {
+                                filterOnlyToday = draftToday
+                                filterOnlySites = draftSites
+                                filterOnlyApps = draftApps
+                                showFilterSheet = false
+                            },
+                            modifier = Modifier.weight(1f),
+                            height = 46.dp,
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
         LazyColumn(
@@ -110,7 +199,31 @@ fun HistoryScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         ScreenTitle(title = "Blocked history")
                     }
-                    if (entries.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(scheme.surface)
+                            .clickable { showFilterSheet = true }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Filter",
+                                tint = scheme.onSurface,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Filter",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface,
+                            )
+                        }
+                    }
+                    if (allEntries.isNotEmpty()) {
+                        Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
@@ -123,6 +236,42 @@ fun HistoryScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Segmented underline tabs (Fishy overview.png style)
+            item {
+                val tabs = listOf("All", "Today", "Apps", "Sites")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    tabs.forEach { tab ->
+                        val active = tab == selectedTab
+                        Column(
+                            modifier = Modifier
+                                .clickable { selectedTab = tab }
+                                .padding(top = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = tab,
+                                fontSize = 14.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) scheme.onBackground else scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(if (active) 34.dp else 0.dp)
+                                    .height(2.5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (active) scheme.primary else Color.Transparent),
                             )
                         }
                     }
@@ -350,4 +499,50 @@ private fun HistoryCard(
 private fun historyDayKey(ts: Long): Int {
     val cal = Calendar.getInstance().apply { timeInMillis = ts }
     return cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+}
+
+@Composable
+private fun HistoryFilterCheckRow(
+    label: String,
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onToggle(!checked) }
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = scheme.onSurface,
+        )
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(if (checked) scheme.primary else Color.Transparent)
+                .border(
+                    width = 1.5.dp,
+                    color = if (checked) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(5.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
 }

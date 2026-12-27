@@ -937,6 +937,7 @@ fun BlockScreenEditor(
                             onValueChange = { bgDim = it },
                             valueRange = 0.15f..0.85f,
                             readoutText = "${(bgDim * 100).toInt()}%",
+                            showTicks = true,
                         )
                     }
                 }

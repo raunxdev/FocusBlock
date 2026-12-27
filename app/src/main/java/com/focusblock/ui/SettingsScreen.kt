@@ -64,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.focusblock.BuildConfig
 import com.focusblock.data.BlockState
+import com.focusblock.ui.theme.AccentPreset
+import com.focusblock.ui.theme.LocalAccentPreset
 import com.focusblock.ui.theme.LocalIsDarkTheme
 import com.focusblock.ui.theme.greenGradientBrush
 import kotlinx.coroutines.delay
@@ -79,6 +81,7 @@ fun SettingsScreen(
     onPinClick: () -> Unit,
     onRestartChange: (Boolean) -> Unit,
     onDarkThemeChange: (Boolean) -> Unit,
+    onAccentChange: (String) -> Unit,
     onNotificationsClick: () -> Unit,
     onDataClick: () -> Unit,
     onAboutClick: () -> Unit,
@@ -175,6 +178,11 @@ fun SettingsScreen(
                             },
                         )
                         SettingsDivider()
+                        AccentPickerRow(
+                            selectedKey = state.accentTheme,
+                            onSelect = onAccentChange,
+                        )
+                        SettingsDivider()
                         SettingsRow(
                             icon = ModernIcons.Bell,
                             title = "Notifications",
@@ -215,6 +223,63 @@ fun SettingsScreen(
                     )
                 ),
         )
+    }
+}
+
+@Composable
+private fun AccentPickerRow(
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val selected = AccentPreset.fromKey(selectedKey)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Accent color",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = scheme.onSurface,
+            )
+            Text(
+                text = selected.label,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccentPreset.entries.forEach { preset ->
+                val isSelected = preset.key == selected.key
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(preset.base)
+                        .border(
+                            width = if (isSelected) 2.5.dp else 1.dp,
+                            color = if (isSelected) Color.White else scheme.outline.copy(alpha = 0.5f),
+                            shape = CircleShape,
+                        )
+                        .clickable { onSelect(preset.key) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -113,6 +113,7 @@ import com.focusblock.ui.PinScreen
 import com.focusblock.ui.SpecificBlockingScreen
 import com.focusblock.ui.StrictScheduleScreen
 import com.focusblock.ui.Tactile3DButton
+import com.focusblock.ui.TactileSecondaryButton
 import com.focusblock.ui.shapeClickable
 import com.focusblock.ui.SettingsScreen
 import com.focusblock.ui.StatisticsScreen
@@ -139,7 +140,7 @@ class MainActivity : ComponentActivity() {
                 BlockState.THEME_SYSTEM -> isSystemInDarkTheme()
                 else -> true
             }
-            FocusBlockTheme(darkTheme = darkTheme) {
+            FocusBlockTheme(darkTheme = darkTheme, accentKey = state.accentTheme) {
                 SystemBarAppearance(darkTheme = darkTheme)
                 AppRoot(viewModel)
             }
@@ -735,6 +736,7 @@ private fun AppRoot(viewModel: MainViewModel) {
                             if (dark) BlockState.THEME_DARK else BlockState.THEME_LIGHT
                         )
                     },
+                    onAccentChange = { key -> viewModel.setAccentTheme(key) },
                     onNotificationsClick = { sub = SubScreen.Notifications },
                     onDataClick = { showData = true },
                     onAboutClick = { sub = SubScreen.About },
@@ -1007,22 +1009,12 @@ private fun AddBlockDialog(
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(scheme.onSurface.copy(alpha = if (darkTheme) 0.08f else 0.06f))
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Cancel",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
+                TactileSecondaryButton(
+                    text = "Cancel",
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 46.dp,
+                )
             }
         }
     }

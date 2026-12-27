@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">FocusBlock</string>
+    <string name="accessibility_description">FocusBlock watches which app comes to the foreground and shows a block screen for the apps you listed. It cannot read the content of your screen, your passwords or your messages.</string>
+    <string name="home_subtitle">Stay focused and in control.</string>
+    <string name="block_site_subtitle">This site is restricted by your Blocker settings.</string>
+    <string name="block_app_subtitle">This app is restricted by your Blocker settings.</string>
+    <string name="block_target_site">Restricted website</string>
+    <string name="block_target_app">Blocked app</string>
+    <string name="block_goal_prefix">Goal: %1$s</string>
+    <string name="block_card_todays_wins">Today\'s Wins</string>
+    <string name="block_card_todays_wins_sub">You stayed focused and blocked</string>
+    <string name="block_card_checkpoint">Last Checkpoint</string>
+    <string name="block_card_checkpoint_sub">You successfully blocked your urge on</string>
+    <string name="block_pause_countdown">Take a breath… %1$ds</string>
+    <string name="device_admin_description">Prevents FocusBlock from being uninstalled while uninstall protection is enabled.</string>
+</resources>

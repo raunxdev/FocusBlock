@@ -100,7 +100,6 @@ fun HistoryScreen(
         }
     }
 
-    var selectedTab by remember { mutableStateOf("All") }
     var showFilterSheet by remember { mutableStateOf(false) }
     var filterOnlyToday by remember { mutableStateOf(false) }
     var filterOnlySites by remember { mutableStateOf(false) }
@@ -108,19 +107,13 @@ fun HistoryScreen(
 
     val entries = allEntries.filter { item ->
         val isSite = item.label.contains('.') && !item.label.contains(' ')
-        val tabMatch = when (selectedTab) {
-            "Today" -> item.dayHeader == "Today"
-            "Sites" -> isSite
-            "Apps" -> !isSite
-            else -> true
-        }
         val todayMatch = !filterOnlyToday || item.dayHeader == "Today"
         val typeMatch = when {
             filterOnlySites && !filterOnlyApps -> isSite
             filterOnlyApps && !filterOnlySites -> !isSite
             else -> true
         }
-        tabMatch && todayMatch && typeMatch
+        todayMatch && typeMatch
     }
 
     val grouped = entries.groupBy { it.dayHeader }
@@ -219,59 +212,6 @@ fun HistoryScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = scheme.onSurface,
-                            )
-                        }
-                    }
-                    if (allEntries.isNotEmpty()) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(scheme.surface)
-                                .clickable(onClick = onClear)
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
-                        ) {
-                            Text(
-                                text = "Clear",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = scheme.error,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Segmented underline tabs (Fishy overview.png style)
-            item {
-                val tabs = listOf("All", "Today", "Apps", "Sites")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    tabs.forEach { tab ->
-                        val active = tab == selectedTab
-                        Column(
-                            modifier = Modifier
-                                .clickable { selectedTab = tab }
-                                .padding(top = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = tab,
-                                fontSize = 14.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) scheme.onBackground else scheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(if (active) 34.dp else 0.dp)
-                                    .height(2.5.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (active) scheme.primary else Color.Transparent),
                             )
                         }
                     }

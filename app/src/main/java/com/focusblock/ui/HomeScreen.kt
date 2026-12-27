@@ -44,12 +44,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,8 +108,27 @@ fun HomeScreen(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                var currentHour by remember {
+                    mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+                }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(60_000L)
+                        currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                    }
+                }
                 Text(
-                    text = greetingLine(),
+                    text = greetingLine(currentHour),
                     fontSize = 29.sp,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onBackground,
@@ -473,14 +498,13 @@ private fun ProtectionRing(
  * Smooth rolling hill line across the full width, expressed as offsets from the
  * ring centre in units of its radius. [close] fills the silhouette down to the bottom.
  */
-private fun greetingLine(): String {
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    return when {
-        hour < 12 -> "Good Morning"
-        hour < 17 -> "Good Afternoon"
-        else -> "Good Evening"
+private fun greetingLine(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): String =
+    when (hour) {
+        in 5..11 -> "Good Morning"
+        in 12..16 -> "Good Afternoon"
+        in 17..20 -> "Good Evening"
+        else -> "Good Night"
     }
-}
 
 private fun formatDataSaved(blockedRequests: Int): String {
     val kb = blockedRequests * 150L

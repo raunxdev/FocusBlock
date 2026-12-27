@@ -58,7 +58,7 @@
 ## How It Works
 
 - **App Blocking (`AppBlockAccessibilityService`)** — Listens only to foreground window changes (`typeWindowStateChanged`) and never reads screen content. When a blocked app or matched keyword appears, the custom full-screen block screen is launched immediately.
-- **Website & Ad Filtering (Local DNS-only VPN)** — Establishes a local tunnel (`10.111.222.0/24`) advertising `10.111.222.2` as the DNS server. Blocked domains receive `NXDOMAIN` locally; allowed DNS queries relay to `1.1.1.1` with zero logging. Regular internet traffic bypasses the tunnel for minimal speed and battery impact.
+- **Website & Ad Filtering (Local DNS-only VPN)** — Establishes a local tunnel (`10.111.222.0/24` and `fd00:1:fd00::/64`) advertising `10.111.222.2` / `fd00:1:fd00::2` as the DNS server. Incoming IPv4/IPv6 headers and IPv6 UDP checksums are validated on-device; blocked domains receive `NXDOMAIN` locally; allowed DNS queries relay to `1.1.1.1` with response validation (transaction ID, QR flag, opcode, and question match) and automatic **DNS-over-TCP retry** on truncated (`TC=1`) replies. Regular internet traffic bypasses the tunnel for minimal speed and battery impact. Aggressive hostname-prefix blocking (`ads.*`, `trk.*`, `pop.*`) is **opt-in** by default.
 - **Local Storage** — All blocklists, schedules, PIN hashes, counters, and UI preferences live exclusively in private Jetpack DataStore on your device.
 - **AOT Baseline Profile** — Ships with baseline profile rules under `app/src/main/baselineProfiles/` applied via `profileinstaller` for smoother startup and scrolling.
 
@@ -103,6 +103,8 @@ Every push and pull request to `main` runs `.github/workflows/build.yml` to veri
 ## Known Limitations (`v1.0.0-beta`)
 
 This release is an early beta build intended for sideloading and personal testing:
+- **Hardcoded DNS, DoH & DoT bypass** — Because FocusBlock uses a lightweight DNS-only VPN (without routing all `0.0.0.0/0` traffic), apps or browsers that use hardcoded DNS resolvers, **DoH (DNS-over-HTTPS)**, or **DoT (DNS-over-TLS)** directly may bypass the DNS filter.
+- **Inbound TCP DNS & fragmented packets** — Upstream `TC=1` truncation retries over DNS-over-TCP, while inbound stateful TCP DNS segments inside the TUN, IPv4 fragmented packets, and IPv6 Fragment headers are explicitly rejected with diagnostic logs rather than silently dropped.
 - **Release signing** — Pre-release APKs are currently signed with a development key while final Play/production signing is pending.
 - **OEM battery optimization** — Aggressive background-task killers (e.g., Vivo, Xiaomi, Oppo) may pause Accessibility or VPN services unless the app is excluded from battery optimization.
 - **Uninstalling** — If Uninstall Protection (Device Admin) is enabled, disable it from Settings (after any active Strict Mode timer expires) before uninstalling.

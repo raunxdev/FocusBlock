@@ -8,22 +8,24 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.OsConstants
+import android.util.Log
 import com.focusblock.MainActivity
 import com.focusblock.R
-import com.focusblock.data.AdultDomains
-import com.focusblock.data.AppCategories
+import com.focusblock.data.BlockState
 import com.focusblock.data.BlockStore
 import com.focusblock.data.FilterRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
@@ -35,26 +37,36 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * A DNS-only local VPN.
  *
- * The tunnel owns 10.111.222.0/24 and advertises 10.111.222.2 as the DNS server.
- * Android therefore sends all app DNS lookups into the tunnel, while ordinary
- * traffic never enters it (no 0.0.0.0/0 route), so throughput and battery are
- * unaffected. Blocked domains are answered with NXDOMAIN on the device; every
- * other query is relayed to a public resolver and the answer is written back.
+ * The tunnel owns 10.111.222.0/24 (and fd00:1:fd00::/64) and advertises
+ * 10.111.222.2 (and fd00:1:fd00::2) as the DNS server. Android sends standard
+ * app DNS lookups into the tunnel, while ordinary traffic never enters it
+ * (no 0.0.0.0/0 route), preserving throughput and battery life.
  *
- * No query is logged and nothing leaves the device except the DNS lookups the
- * phone would have made anyway.
+ * Blocked domains are answered with NXDOMAIN on the device. Allowed queries
+ * are relayed to 1.1.1.1 (with validation and DNS-over-TCP retry on truncated
+ * responses). No query is logged for storage or sent anywhere except the
+ * upstream DNS lookup itself.
+ *
+ * Note: hardcoded DNS resolvers, DoH (DNS-over-HTTPS), and DoT (DNS-over-TLS)
+ * traffic that bypasses the system DNS server may bypass this DNS-only tunnel.
  */
 class SiteFilterVpnService : VpnService() {
 
     companion object {
+        private const val TAG = "SiteFilterVpn"
+
         const val ACTION_START = "com.focusblock.action.START_FILTER"
         const val ACTION_STOP = "com.focusblock.action.STOP_FILTER"
         const val EXTRA_PIN_VERIFIED = "com.focusblock.extra.PIN_VERIFIED"
@@ -69,8 +81,11 @@ class SiteFilterVpnService : VpnService() {
         private const val TUNNEL_ROUTE_V6 = "fd00:1:fd00::"
         private val UPSTREAM_ADDR: InetAddress = InetAddress.getByAddress(byteArrayOf(1, 1, 1, 1))
         private const val MTU = 1500
-        private const val BLOCKED_RCODE = 3 // NXDOMAIN
-        private const val SERVFAIL_RCODE = 2
+        private const val UDP_TIMEOUT_MS = 4000
+        private const val TCP_CONNECT_TIMEOUT_MS = 4000
+        private const val TCP_READ_TIMEOUT_MS = 4000
+        private const val DNS_POOL_THREADS = 8
+        private const val DNS_POOL_QUEUE_CAPACITY = 64
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -85,11 +100,12 @@ class SiteFilterVpnService : VpnService() {
     private var strictModeUntilMs: Long = 0L
 
     @Volatile
-    private var latestVpnState: com.focusblock.data.BlockState? = null
+    private var latestVpnState: BlockState? = null
 
     @Volatile
     private var running = false
 
+    private val lifecycleLock = Any()
     private var tun: ParcelFileDescriptor? = null
     private var pump: Thread? = null
     private var dnsPool: ExecutorService? = null
@@ -98,10 +114,15 @@ class SiteFilterVpnService : VpnService() {
     private val pendingTrackersBlocked = AtomicInteger(0)
     private val pendingAdApps = ConcurrentHashMap<String, AtomicInteger>()
     private val uidPackageCache = ConcurrentHashMap<Int, String>()
+    private val rejectedPackets = AtomicLong(0L)
+    private val upstreamFailures = AtomicLong(0L)
+    private val tcpRetries = AtomicLong(0L)
     private val connectivityManager by lazy { getSystemService(ConnectivityManager::class.java) }
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
         super.onCreate()
+        registerNetworkCallback()
         scope.launch {
             BlockStore.get(this@SiteFilterVpnService).state.collectLatest { state ->
                 val prevPin = pinProtected
@@ -133,73 +154,160 @@ class SiteFilterVpnService : VpnService() {
         if (intent?.action == ACTION_STOP) {
             val now = System.currentTimeMillis()
             val strictActive = latestVpnState?.isStrictModeActive(now) ?: (now < strictModeUntilMs)
-            if (strictActive) return START_STICKY
+            if (strictActive) {
+                Log.d(TAG, "Ignoring STOP request while Strict Mode is active")
+                return START_STICKY
+            }
             val verified = intent.getBooleanExtra(EXTRA_PIN_VERIFIED, false)
-            if (!pinProtected || verified) stopFilter()
+            if (!pinProtected || verified) {
+                stopFilter()
+            } else {
+                Log.d(TAG, "Ignoring unverified STOP request while PIN is active")
+            }
             return START_NOT_STICKY
         }
         startForegroundCompat()
-        if (!running) startFilter()
+        startFilter()
         return START_STICKY
     }
 
     override fun onRevoke() {
+        Log.d(TAG, "VPN permission revoked by system/user; stopping filter")
         stopFilter()
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        running = false
-        dnsPool?.shutdownNow()
-        dnsPool = null
-        runCatching { tun?.close() }
-        tun = null
+        unregisterNetworkCallback()
+        stopFilterInternal(stopService = false)
         scope.cancel()
         super.onDestroy()
+    }
+
+    // --------------------------------------------------------- network watch
+
+    private fun registerNetworkCallback() {
+        val cm = connectivityManager ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                uidPackageCache.clear()
+                Log.d(TAG, "Underlying network available; cleared UID cache")
+            }
+
+            override fun onLost(network: Network) {
+                uidPackageCache.clear()
+                Log.d(TAG, "Underlying network lost; cleared UID cache")
+            }
+        }
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        runCatching {
+            cm.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        }.onFailure { err ->
+            Log.d(TAG, "Failed to register network callback: ${err.message}")
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cb = networkCallback ?: return
+        networkCallback = null
+        runCatching { connectivityManager?.unregisterNetworkCallback(cb) }
     }
 
     // ---------------------------------------------------------------- tunnel
 
     private fun startFilter() {
-        val builder = Builder()
-            .setSession("FocusBlock")
-            .setMtu(MTU)
-            .addAddress(VPN_ADDRESS, 24)
-            .addDnsServer(DNS_ADDRESS)
-            .addRoute(TUNNEL_ROUTE, 24)
-            .addAddress(VPN_ADDRESS_V6, 64)
-            .addDnsServer(DNS_ADDRESS_V6)
-            .addRoute(TUNNEL_ROUTE_V6, 64)
+        synchronized(lifecycleLock) {
+            if (running && tun != null) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            builder.setMetered(false)
+            val builder = Builder()
+                .setSession("FocusBlock")
+                .setMtu(MTU)
+                .addAddress(VPN_ADDRESS, 24)
+                .addDnsServer(DNS_ADDRESS)
+                .addRoute(TUNNEL_ROUTE, 24)
+                .addAddress(VPN_ADDRESS_V6, 64)
+                .addDnsServer(DNS_ADDRESS_V6)
+                .addRoute(TUNNEL_ROUTE_V6, 64)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                builder.setMetered(false)
+            }
+
+            val fd = runCatching { builder.establish() }
+                .onFailure { Log.w(TAG, "VPN establish() failed: ${it.message}") }
+                .getOrNull()
+            if (fd == null) {
+                stopSelf()
+                return
+            }
+
+            tun = fd
+            running = true
+            val pool = ThreadPoolExecutor(
+                DNS_POOL_THREADS,
+                DNS_POOL_THREADS,
+                30L,
+                TimeUnit.SECONDS,
+                ArrayBlockingQueue(DNS_POOL_QUEUE_CAPACITY),
+                { runnable -> Thread(runnable, "focusblock-dns-worker").apply { isDaemon = true } },
+                ThreadPoolExecutor.DiscardPolicy(),
+            )
+            dnsPool = pool
+            writeFilterEnabled(true)
+            pump = Thread({ pumpLoop(fd, pool) }, "focusblock-dns").also { it.start() }
+            Log.d(TAG, "DNS filter tunnel started (MTU=$MTU)")
         }
-
-        val fd = runCatching { builder.establish() }.getOrNull()
-        if (fd == null) {
-            stopSelf()
-            return
-        }
-
-        tun = fd
-        running = true
-        val pool = Executors.newFixedThreadPool(8)
-        dnsPool = pool
-        writeFilterEnabled(true)
-        pump = Thread({ pumpLoop(fd, pool) }, "focusblock-dns").also { it.start() }
     }
 
     private fun stopFilter() {
-        running = false
-        dnsPool?.shutdownNow()
-        dnsPool = null
-        runCatching { tun?.close() }
-        tun = null
-        pump = null
+        stopFilterInternal(stopService = true)
+    }
+
+    private fun stopFilterInternal(stopService: Boolean) {
+        val oldTun: ParcelFileDescriptor?
+        val oldPool: ExecutorService?
+        val oldPump: Thread?
+        synchronized(lifecycleLock) {
+            if (!running && tun == null && dnsPool == null && pump == null) {
+                if (stopService) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return
+            }
+            running = false
+            oldTun = tun
+            oldPool = dnsPool
+            oldPump = pump
+            tun = null
+            dnsPool = null
+            pump = null
+        }
+
+        oldPool?.shutdownNow()
+        runCatching { oldTun?.close() }
+        if (oldPump != null && oldPump !== Thread.currentThread()) {
+            oldPump.interrupt()
+            runCatching { oldPump.join(500L) }
+        }
+        oldPool?.let {
+            runCatching { it.awaitTermination(500L, TimeUnit.MILLISECONDS) }
+        }
+
         flushPendingAdsAsync()
         writeFilterEnabled(false)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        Log.d(
+            TAG,
+            "DNS filter stopped (rejected=${rejectedPackets.get()}, upstreamFailures=${upstreamFailures.get()}, tcpRetries=${tcpRetries.get()})",
+        )
+        if (stopService) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     private fun drainAdApps(): Map<String, Int> {
@@ -248,12 +356,21 @@ class SiteFilterVpnService : VpnService() {
             val read = try {
                 input.read(buffer)
             } catch (e: IOException) {
+                if (running) Log.d(TAG, "TUN read ended: ${e.message}")
                 break
             }
             if (read <= 0) continue
             val copy = buffer.copyOf(read)
             runCatching {
-                pool.execute { runCatching { handlePacket(copy, read, output) } }
+                pool.execute {
+                    runCatching { handlePacket(copy, read, output) }
+                        .onFailure { Log.d(TAG, "Packet worker error: ${it.message}") }
+                }
+            }.onFailure {
+                val count = rejectedPackets.incrementAndGet()
+                if (count <= 20 || count % 100 == 0L) {
+                    Log.d(TAG, "DNS pool rejected packet (#$count): ${it.message}")
+                }
             }
         }
 
@@ -264,61 +381,36 @@ class SiteFilterVpnService : VpnService() {
     // ---------------------------------------------------------------- packets
 
     private fun handlePacket(packet: ByteArray, length: Int, out: FileOutputStream) {
-        if (length < 28) return
-        when ((packet[0].toInt() shr 4) and 0x0F) {
-            4 -> handleIpv4Packet(packet, length, out)
-            6 -> handleIpv6Packet(packet, length, out)
+        when (val parsed = DnsPacketCodec.parsePacket(packet, length)) {
+            is DnsPacketCodec.PacketParseResult.UdpDns -> handleUdpDns(parsed, out)
+            is DnsPacketCodec.PacketParseResult.TcpDns -> {
+                // Full stateful userspace TCP termination is not implemented in this DNS-only TUN.
+                // Explicitly log and count instead of silently dropping.
+                recordRejection("tcp_dns_unsupported_in_tun:${parsed.srcPort}->${parsed.dstPort},payload=${parsed.tcpPayloadLength}")
+            }
+            is DnsPacketCodec.PacketParseResult.Rejected -> recordRejection(parsed.reason)
         }
     }
 
-    private fun handleIpv4Packet(packet: ByteArray, length: Int, out: FileOutputStream) {
-        val ihl = (packet[0].toInt() and 0x0F) * 4
-        if (ihl < 20 || length < ihl + 8) return
-        if (packet[9].toInt() != 17) return // UDP only
-
-        val totalLength = u16(packet, 2)
-        if (totalLength < ihl + 8 || totalLength > length) return
-
-        val srcPort = u16(packet, ihl)
-        val dstPort = u16(packet, ihl + 2)
-        if (dstPort != 53) return
-
-        val payloadLength = u16(packet, ihl + 4) - 8
-        if (payloadLength <= 12 || ihl + 8 + payloadLength > length) return
-
-        val clientIp = packet.copyOfRange(12, 16)
-        val queriedIp = packet.copyOfRange(16, 20)
-        val query = packet.copyOfRange(ihl + 8, ihl + 8 + payloadLength)
-        val answer = resolveDns(query, clientIp, srcPort, queriedIp) ?: return
-
-        val replyPacket = buildUdp(queriedIp, 53, clientIp, srcPort, answer)
-        synchronized(writeLock) {
-            if (running) out.write(replyPacket)
+    private fun recordRejection(reason: String) {
+        val count = rejectedPackets.incrementAndGet()
+        if (count <= 20 || count % 100 == 0L) {
+            Log.d(TAG, "Rejected packet (#$count): $reason")
         }
     }
 
-    private fun handleIpv6Packet(packet: ByteArray, length: Int, out: FileOutputStream) {
-        if (length < 48) return
-        if (packet[6].toInt() != 17) return // Next header = UDP
-
-        val payloadLength = u16(packet, 4)
-        if (payloadLength < 8 || 40 + payloadLength > length) return
-
-        val srcPort = u16(packet, 40)
-        val dstPort = u16(packet, 42)
-        if (dstPort != 53) return
-
-        val dnsLength = u16(packet, 44) - 8
-        if (dnsLength <= 12 || 48 + dnsLength > length) return
-
-        val clientIp = packet.copyOfRange(8, 24)
-        val queriedIp = packet.copyOfRange(24, 40)
-        val query = packet.copyOfRange(48, 48 + dnsLength)
-        val answer = resolveDns(query, clientIp, srcPort, queriedIp) ?: return
-
-        val replyPacket = buildUdpV6(queriedIp, 53, clientIp, srcPort, answer)
+    private fun handleUdpDns(parsed: DnsPacketCodec.PacketParseResult.UdpDns, out: FileOutputStream) {
+        val answer = resolveDns(parsed.dnsQuery, parsed.clientIp, parsed.srcPort, parsed.queriedIp) ?: return
+        val replyPacket = if (parsed.isIpv6) {
+            DnsPacketCodec.buildUdpV6(parsed.queriedIp, DnsPacketCodec.DNS_PORT, parsed.clientIp, parsed.srcPort, answer)
+        } else {
+            DnsPacketCodec.buildUdpV4(parsed.queriedIp, DnsPacketCodec.DNS_PORT, parsed.clientIp, parsed.srcPort, answer)
+        }
         synchronized(writeLock) {
-            if (running) out.write(replyPacket)
+            if (running) {
+                runCatching { out.write(replyPacket) }
+                    .onFailure { Log.d(TAG, "TUN write failed: ${it.message}") }
+            }
         }
     }
 
@@ -329,7 +421,7 @@ class SiteFilterVpnService : VpnService() {
             cm.getConnectionOwnerUid(
                 OsConstants.IPPROTO_UDP,
                 InetSocketAddress(InetAddress.getByAddress(clientIp), srcPort),
-                InetSocketAddress(InetAddress.getByAddress(queriedIp), 53),
+                InetSocketAddress(InetAddress.getByAddress(queriedIp), DnsPacketCodec.DNS_PORT),
             )
         }.getOrDefault(Process.INVALID_UID)
         if (uid <= Process.SYSTEM_UID) return null
@@ -346,190 +438,103 @@ class SiteFilterVpnService : VpnService() {
         srcPort: Int,
         queriedIp: ByteArray,
     ): ByteArray? {
-        val host = parseQueryName(query) ?: return null
+        val host = DnsPacketCodec.parseQueryName(query) ?: run {
+            recordRejection("dns_invalid_question_name")
+            return null
+        }
         return when {
             rules.isTrackerBlocked(host) -> {
                 pendingTrackersBlocked.incrementAndGet()
                 resolveOwnerPackage(clientIp, srcPort, queriedIp)?.let { pkg ->
                     pendingAdApps.computeIfAbsent(pkg) { AtomicInteger(0) }.incrementAndGet()
                 }
-                errorResponse(query, BLOCKED_RCODE)
+                DnsPacketCodec.errorResponse(query, DnsPacketCodec.RCODE_NXDOMAIN)
             }
             rules.isAdBlocked(host) -> {
                 pendingAdsBlocked.incrementAndGet()
                 resolveOwnerPackage(clientIp, srcPort, queriedIp)?.let { pkg ->
                     pendingAdApps.computeIfAbsent(pkg) { AtomicInteger(0) }.incrementAndGet()
                 }
-                errorResponse(query, BLOCKED_RCODE)
+                DnsPacketCodec.errorResponse(query, DnsPacketCodec.RCODE_NXDOMAIN)
             }
-            rules.isBlocked(host) -> errorResponse(query, BLOCKED_RCODE)
-            else -> forward(query) ?: errorResponse(query, SERVFAIL_RCODE)
+            rules.isBlocked(host) -> DnsPacketCodec.errorResponse(query, DnsPacketCodec.RCODE_NXDOMAIN)
+            else -> forward(query) ?: DnsPacketCodec.errorResponse(query, DnsPacketCodec.RCODE_SERVFAIL)
         }
     }
 
     private fun forward(query: ByteArray): ByteArray? {
+        val udpResponse = forwardUdp(query)
+        if (udpResponse != null) {
+            when (val check = DnsPacketCodec.validateUpstreamResponse(query, udpResponse)) {
+                is DnsPacketCodec.ValidationResult.Valid -> {
+                    if (!DnsPacketCodec.isTruncated(udpResponse)) {
+                        return udpResponse
+                    }
+                    // TC=1: retry upstream using DNS-over-TCP (RFC 1035 Section 4.2.2)
+                    tcpRetries.incrementAndGet()
+                    Log.d(TAG, "Upstream UDP response truncated (TC=1); retrying over TCP")
+                    val tcpResponse = forwardTcp(query)
+                    if (tcpResponse != null) {
+                        when (val tcpCheck = DnsPacketCodec.validateUpstreamResponse(query, tcpResponse)) {
+                            is DnsPacketCodec.ValidationResult.Valid -> return tcpResponse
+                            is DnsPacketCodec.ValidationResult.Invalid -> {
+                                Log.d(TAG, "Rejected invalid upstream TCP response: ${tcpCheck.reason}")
+                            }
+                        }
+                    }
+                    // Fall back to the valid truncated UDP answer so the client can decide
+                    return udpResponse
+                }
+                is DnsPacketCodec.ValidationResult.Invalid -> {
+                    upstreamFailures.incrementAndGet()
+                    Log.d(TAG, "Rejected invalid upstream UDP response: ${check.reason}")
+                    return null
+                }
+            }
+        }
+        return null
+    }
+
+    private fun forwardUdp(query: ByteArray): ByteArray? {
         var socket: DatagramSocket? = null
         return try {
             socket = DatagramSocket()
             protect(socket)
-            socket.soTimeout = 4000
-            socket.send(DatagramPacket(query, query.size, UPSTREAM_ADDR, 53))
+            socket.soTimeout = UDP_TIMEOUT_MS
+            socket.send(DatagramPacket(query, query.size, UPSTREAM_ADDR, DnsPacketCodec.DNS_PORT))
 
             val buffer = ByteArray(4096)
             val reply = DatagramPacket(buffer, buffer.size)
             socket.receive(reply)
             buffer.copyOf(reply.length)
         } catch (e: Exception) {
+            upstreamFailures.incrementAndGet()
+            Log.d(TAG, "Upstream UDP failed: ${e.message}")
             null
         } finally {
             runCatching { socket?.close() }
         }
     }
 
-    private fun buildUdp(
-        srcIp: ByteArray,
-        srcPort: Int,
-        dstIp: ByteArray,
-        dstPort: Int,
-        payload: ByteArray,
-    ): ByteArray {
-        val size = 20 + 8 + payload.size
-        val packet = ByteArray(size)
-
-        packet[0] = 0x45
-        packet[2] = ((size shr 8) and 0xFF).toByte()
-        packet[3] = (size and 0xFF).toByte()
-        packet[6] = 0x40 // don't fragment
-        packet[8] = 64 // TTL
-        packet[9] = 17 // UDP
-
-        System.arraycopy(srcIp, 0, packet, 12, 4)
-        System.arraycopy(dstIp, 0, packet, 16, 4)
-
-        packet[20] = ((srcPort shr 8) and 0xFF).toByte()
-        packet[21] = (srcPort and 0xFF).toByte()
-        packet[22] = ((dstPort shr 8) and 0xFF).toByte()
-        packet[23] = (dstPort and 0xFF).toByte()
-
-        val udpLength = 8 + payload.size
-        packet[24] = ((udpLength shr 8) and 0xFF).toByte()
-        packet[25] = (udpLength and 0xFF).toByte()
-        // A zero UDP checksum is legal for IPv4 and saves us a pseudo-header.
-        packet[26] = 0
-        packet[27] = 0
-
-        System.arraycopy(payload, 0, packet, 28, payload.size)
-
-        var sum = 0
-        var i = 0
-        while (i < 20) {
-            sum += u16(packet, i)
-            i += 2
+    private fun forwardTcp(query: ByteArray): ByteArray? {
+        var socket: Socket? = null
+        return try {
+            socket = Socket()
+            protect(socket)
+            socket.soTimeout = TCP_READ_TIMEOUT_MS
+            socket.connect(InetSocketAddress(UPSTREAM_ADDR, DnsPacketCodec.DNS_PORT), TCP_CONNECT_TIMEOUT_MS)
+            val out = socket.getOutputStream()
+            out.write(DnsPacketCodec.frameTcpDns(query))
+            out.flush()
+            DnsPacketCodec.readTcpDnsMessage(socket.getInputStream())
+        } catch (e: Exception) {
+            upstreamFailures.incrementAndGet()
+            Log.d(TAG, "Upstream TCP failed: ${e.message}")
+            null
+        } finally {
+            runCatching { socket?.close() }
         }
-        while ((sum shr 16) != 0) sum = (sum and 0xFFFF) + (sum shr 16)
-        val checksum = sum.inv() and 0xFFFF
-        packet[10] = ((checksum shr 8) and 0xFF).toByte()
-        packet[11] = (checksum and 0xFF).toByte()
-
-        return packet
     }
-
-    private fun buildUdpV6(
-        srcIp: ByteArray,
-        srcPort: Int,
-        dstIp: ByteArray,
-        dstPort: Int,
-        payload: ByteArray,
-    ): ByteArray {
-        val udpLength = 8 + payload.size
-        val size = 40 + udpLength
-        val packet = ByteArray(size)
-
-        packet[0] = 0x60 // IPv6 version
-        packet[4] = ((udpLength shr 8) and 0xFF).toByte()
-        packet[5] = (udpLength and 0xFF).toByte()
-        packet[6] = 17 // Next header: UDP
-        packet[7] = 64 // Hop limit
-
-        System.arraycopy(srcIp, 0, packet, 8, 16)
-        System.arraycopy(dstIp, 0, packet, 24, 16)
-
-        packet[40] = ((srcPort shr 8) and 0xFF).toByte()
-        packet[41] = (srcPort and 0xFF).toByte()
-        packet[42] = ((dstPort shr 8) and 0xFF).toByte()
-        packet[43] = (dstPort and 0xFF).toByte()
-        packet[44] = ((udpLength shr 8) and 0xFF).toByte()
-        packet[45] = (udpLength and 0xFF).toByte()
-        System.arraycopy(payload, 0, packet, 48, payload.size)
-
-        // IPv6 UDP checksum is mandatory and includes the 40-byte pseudo-header.
-        var sum = 0
-        for (i in 8 until 40 step 2) sum += u16(packet, i)
-        sum += udpLength + 17
-        var i = 40
-        while (i + 1 < size) {
-            sum += u16(packet, i)
-            i += 2
-        }
-        if (i < size) sum += (packet[i].toInt() and 0xFF) shl 8
-        while ((sum shr 16) != 0) sum = (sum and 0xFFFF) + (sum shr 16)
-        val checksum = (sum.inv() and 0xFFFF).let { if (it == 0) 0xFFFF else it }
-        packet[46] = ((checksum shr 8) and 0xFF).toByte()
-        packet[47] = (checksum and 0xFF).toByte()
-
-        return packet
-    }
-
-    // -------------------------------------------------------------------- DNS
-
-    private fun parseQueryName(query: ByteArray): String? {
-        if (query.size < 13) return null
-        val name = StringBuilder()
-        var i = 12
-        while (i < query.size) {
-            val labelLength = query[i].toInt() and 0xFF
-            if (labelLength == 0) {
-                return if (name.isEmpty()) null else name.toString().lowercase()
-            }
-            if ((labelLength and 0xC0) != 0) return null // compression or pointer
-            if (i + 1 + labelLength > query.size) return null
-            if (name.isNotEmpty()) name.append('.')
-            name.append(String(query, i + 1, labelLength, Charsets.US_ASCII))
-            i += 1 + labelLength
-            if (name.length > 253) return null
-        }
-        return null
-    }
-
-    private fun questionEnd(query: ByteArray): Int? {
-        var i = 12
-        while (i < query.size) {
-            val labelLength = query[i].toInt() and 0xFF
-            if (labelLength == 0) {
-                val end = i + 5 // zero byte + qtype (2) + qclass (2)
-                return if (end <= query.size) end else null
-            }
-            if ((labelLength and 0xC0) != 0) return null
-            i += 1 + labelLength
-        }
-        return null
-    }
-
-    /** Builds a header-only answer with no records and the given RCODE. */
-    private fun errorResponse(query: ByteArray, rcode: Int): ByteArray? {
-        val end = questionEnd(query) ?: return null
-        val response = query.copyOf(end)
-
-        response[2] = (response[2].toInt() or 0x80).toByte() // QR = response
-        response[3] = (response[3].toInt() or 0x80).toByte() // RA = recursion available
-        response[3] = ((response[3].toInt() and 0xF0) or (rcode and 0x0F)).toByte()
-
-        for (i in 6..11) response[i] = 0 // no answer, authority or additional records
-        return response
-    }
-
-    private fun u16(buffer: ByteArray, offset: Int): Int =
-        ((buffer[offset].toInt() and 0xFF) shl 8) or (buffer[offset + 1].toInt() and 0xFF)
 
     // ----------------------------------------------------------- notification
 

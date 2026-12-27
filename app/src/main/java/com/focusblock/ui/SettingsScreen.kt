@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -63,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.focusblock.BuildConfig
 import com.focusblock.data.BlockState
 import com.focusblock.ui.theme.LocalIsDarkTheme
 import com.focusblock.ui.theme.greenGradientBrush
@@ -123,7 +123,7 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = ModernIcons.Dns,
                             title = "DNS filtering",
-                            subtitle = "Local domain filter on this device",
+                            subtitle = "Local domain filter · disable Private DNS if bypassed",
                             showChevron = false,
                             onClick = onToggleDns,
                             trailing = {
@@ -192,7 +192,7 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = ModernIcons.Info,
                             title = "About Blocker",
-                            subtitle = "v1.0.0",
+                            subtitle = "v${BuildConfig.VERSION_NAME}",
                             onClick = onAboutClick,
                         )
                     }

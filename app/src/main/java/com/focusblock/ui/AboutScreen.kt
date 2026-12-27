@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.focusblock.BuildConfig
 import com.focusblock.R
 
 @Composable
@@ -109,7 +110,7 @@ fun AboutScreen() {
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = "v1.0.0 · Offline",
+                            text = "v${BuildConfig.VERSION_NAME} · Offline",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = scheme.primary,
@@ -173,7 +174,7 @@ fun AboutScreen() {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    AboutMetaRow(label = "Version", value = "1.0.0")
+                    AboutMetaRow(label = "Version", value = BuildConfig.VERSION_NAME)
                     AboutDivider()
                     AboutMetaRow(label = "Package", value = "com.focusblock")
                     AboutDivider()

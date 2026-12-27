@@ -34,7 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Flag
@@ -639,7 +639,7 @@ private fun BlockScreen(
                                 .height(46.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Message,
+                                imageVector = Icons.AutoMirrored.Filled.Message,
                                 contentDescription = null,
                                 tint = scheme.primary,
                                 modifier = Modifier.size(16.dp),

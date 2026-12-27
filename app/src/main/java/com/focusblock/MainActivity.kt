@@ -55,7 +55,6 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -916,7 +915,7 @@ private fun AppRoot(viewModel: MainViewModel) {
 
     if (showAbout) {
         InfoDialog(
-            title = "Blocker v1.0.0",
+            title = "Blocker v${BuildConfig.VERSION_NAME}",
             message = "Free, offline and ad-free. No account, no subscription, no analytics and no server. " +
                 "Blocklists and settings stay in this app's private storage.",
             confirm = "Close",

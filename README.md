@@ -12,13 +12,13 @@
 
 ## Screenshots
 
-| Home | Protection & Ad Block | Detox & Customise |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/home-active.png" width="230" alt="Home Screen" /> | <img src="docs/screenshots/blocking-top-active.png" width="230" alt="Blocking Protection" /> | <img src="docs/screenshots/blocking-detox-active.png" width="230" alt="Detox Categories" /> |
+| Home | Protection & Ad Block | Detox & Customise | Statistics (Weekly) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home-active.png" width="190" alt="Home Screen" /> | <img src="docs/screenshots/blocking-top-active.png" width="190" alt="Blocking Protection" /> | <img src="docs/screenshots/blocking-detox-active.png" width="190" alt="Detox Categories" /> | <img src="docs/screenshots/statistics-weekly.png" width="190" alt="Weekly Statistics" /> |
 
-| Statistics | Settings | Data & Privacy |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/statistics-active.png" width="230" alt="Statistics Screen" /> | <img src="docs/screenshots/settings-active.png" width="230" alt="Settings Screen" /> | <img src="docs/screenshots/data-privacy-active.png" width="230" alt="Data and Privacy Modal" /> |
+| Strict Schedule | Block Screen Editor | Settings | Data & Privacy |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/strict-schedule.png" width="190" alt="Strict Schedule" /> | <img src="docs/screenshots/block-editor.png" width="190" alt="Block Screen Editor" /> | <img src="docs/screenshots/settings-active.png" width="190" alt="Settings Screen" /> | <img src="docs/screenshots/data-privacy-active.png" width="190" alt="Data and Privacy Modal" /> |
 
 ---
 

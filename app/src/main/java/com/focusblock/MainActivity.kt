@@ -112,6 +112,7 @@ import com.focusblock.ui.NotificationsScreen
 import com.focusblock.ui.PinScreen
 import com.focusblock.ui.SpecificBlockingScreen
 import com.focusblock.ui.StrictScheduleScreen
+import com.focusblock.ui.Tactile3DButton
 import com.focusblock.ui.shapeClickable
 import com.focusblock.ui.SettingsScreen
 import com.focusblock.ui.StatisticsScreen
@@ -1156,22 +1157,12 @@ private fun DataPrivacyDialog(
                         .padding(top = 16.dp, bottom = 14.dp),
                 )
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(greenGradientBrush(darkTheme = darkTheme))
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "Got it",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (darkTheme) Color(0xFF0A1405) else Color.White,
-                    )
-                }
+                Tactile3DButton(
+                    text = "Got it",
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 50.dp,
+                )
             }
         }
     }
@@ -1213,22 +1204,12 @@ private fun InfoDialog(
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp, bottom = 18.dp),
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(greenGradientBrush(darkTheme = darkTheme))
-                        .clickable(onClick = onConfirm),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = confirm,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (darkTheme) Color(0xFF0A1405) else Color.White,
-                    )
-                }
+                Tactile3DButton(
+                    text = confirm,
+                    onClick = onConfirm,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 50.dp,
+                )
             }
         }
     }

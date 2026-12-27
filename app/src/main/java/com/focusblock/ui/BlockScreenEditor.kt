@@ -451,43 +451,27 @@ fun BlockScreenEditor(
                                 }
                             }
 
-                            val previewBtnBg by animateColorAsState(
-                                targetValue = if (mindfulPause) scheme.surface.copy(alpha = 0.92f) else scheme.primary,
-                                animationSpec = tween(220),
-                                label = "previewBtnBg",
+                            Tactile3DButton(
+                                text = if (mindfulPause) "Take a breath… 5s" else buttonText.ifBlank { BlockState.DEFAULT_BLOCK_BUTTON },
+                                onClick = {},
+                                enabled = !mindfulPause,
+                                modifier = Modifier.fillMaxWidth(),
+                                height = 34.dp,
+                                cornerRadius = 8.dp,
+                                lipHeight = 3.dp,
+                                fontSize = 10.sp,
+                                horizontalPadding = 10.dp,
+                                trailingContent = if (!mindfulPause) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp),
+                                        )
+                                    }
+                                } else null,
                             )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(previewBtnBg)
-                                    .padding(vertical = 9.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (mindfulPause) {
-                                    Text(
-                                        text = "Take a breath… 5s",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                } else {
-                                    Text(
-                                        text = buttonText.ifBlank { BlockState.DEFAULT_BLOCK_BUTTON },
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = scheme.onPrimary,
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = null,
-                                        tint = scheme.onPrimary,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -1063,40 +1047,35 @@ fun BlockScreenEditor(
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(greenGradientBrush(darkTheme = LocalIsDarkTheme.current))
-                        .clickable {
-                            onSave(
-                                BlockScreenConfig(
-                                    title = title,
-                                    message = message,
-                                    buttonText = buttonText,
-                                    randomQuotesEnabled = randomQuotes,
-                                    backgroundPath = bgPath,
-                                    backgroundDim = bgDim,
-                                    goalEnabled = goalEnabled,
-                                    goalText = goalText,
-                                    cardStyle = cardStyle,
-                                    mindfulPauseEnabled = mindfulPause,
-                                    hapticPulseEnabled = hapticPulse,
-                                    quoteCategory = quoteCategory,
-                                    customQuotes = customQuotes,
-                                    minimalMode = minimalMode,
-                                ),
-                            )
-                            onBack()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
-                ) {
-                    Text(
-                        text = "Save",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onPrimary,
-                    )
-                }
+                Tactile3DButton(
+                    text = "Save",
+                    onClick = {
+                        onSave(
+                            BlockScreenConfig(
+                                title = title,
+                                message = message,
+                                buttonText = buttonText,
+                                randomQuotesEnabled = randomQuotes,
+                                backgroundPath = bgPath,
+                                backgroundDim = bgDim,
+                                goalEnabled = goalEnabled,
+                                goalText = goalText,
+                                cardStyle = cardStyle,
+                                mindfulPauseEnabled = mindfulPause,
+                                hapticPulseEnabled = hapticPulse,
+                                quoteCategory = quoteCategory,
+                                customQuotes = customQuotes,
+                                minimalMode = minimalMode,
+                            ),
+                        )
+                        onBack()
+                    },
+                    height = 38.dp,
+                    cornerRadius = 10.dp,
+                    lipHeight = 3.dp,
+                    fontSize = 13.sp,
+                    horizontalPadding = 16.dp,
+                )
             }
         }
     }

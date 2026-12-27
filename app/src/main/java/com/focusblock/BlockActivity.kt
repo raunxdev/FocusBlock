@@ -74,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.focusblock.data.BlockReason
 import com.focusblock.data.BlockState
 import com.focusblock.data.BlockStore
+import com.focusblock.ui.Tactile3DButton
 import com.focusblock.ui.theme.FocusBlockTheme
 import com.focusblock.ui.theme.SystemBarAppearance
 import kotlinx.coroutines.Dispatchers
@@ -650,50 +651,30 @@ private fun BlockScreen(
                     }
                 }
 
-                Button(
+                val primaryLabel = when {
+                    lockoutActive -> "Phone locked · ${formatLockoutCountdown(lockoutRemainingSeconds)}"
+                    buttonReady -> state.blockButtonText.ifBlank { BlockState.DEFAULT_BLOCK_BUTTON }
+                    else -> stringResource(R.string.block_pause_countdown, pauseRemaining)
+                }
+                Tactile3DButton(
+                    text = primaryLabel,
                     onClick = onGoHome,
                     enabled = buttonReady,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                        disabledContainerColor = scheme.surface.copy(alpha = 0.90f),
-                        disabledContentColor = scheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                ) {
-                    when {
-                        lockoutActive -> {
-                            Text(
-                                text = "Phone locked · ${formatLockoutCountdown(lockoutRemainingSeconds)}",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        buttonReady -> {
-                            Text(
-                                text = state.blockButtonText.ifBlank { BlockState.DEFAULT_BLOCK_BUTTON },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.width(8.dp))
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 54.dp,
+                    cornerRadius = 12.dp,
+                    lipHeight = 4.dp,
+                    trailingContent = if (buttonReady && !lockoutActive) {
+                        {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
-                        else -> {
-                            Text(
-                                text = stringResource(R.string.block_pause_countdown, pauseRemaining),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
+                    } else null,
+                )
             }
         }
     }

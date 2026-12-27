@@ -859,26 +859,16 @@ private fun StrictModeDialog(
                         ) {
                             Text("Cancel", color = scheme.onSurface)
                         }
-                        val confirmShape = RoundedCornerShape(14.dp)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                                .clip(confirmShape)
-                                .background(greenGradientBrush(darkTheme = LocalIsDarkTheme.current))
-                                .shapeClickable(confirmShape, pressedScale = 0.97f) {
-                                    onConfirmDuration(ms)
-                                    pendingConfirm = null
-                                    onDismiss()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = if (strictActive) "Extend" else "Lock Now",
-                                color = scheme.onPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
+                        Tactile3DButton(
+                            text = if (strictActive) "Extend" else "Lock Now",
+                            onClick = {
+                                onConfirmDuration(ms)
+                                pendingConfirm = null
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                            height = 48.dp,
+                        )
                     }
                 }
             }

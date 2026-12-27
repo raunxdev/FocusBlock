@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1539,6 +1540,108 @@ fun ReadoutSlider(
                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 modifier = Modifier.width(42.dp),
             )
+        }
+    }
+}
+
+/**
+ * Tactile 3D raised green button inspired by the Fishy "Load My Games" button:
+ * bright lime-to-olive gradient face, crisp white bold text with subtle shadow,
+ * solid darker bottom lip, and springy downward press motion.
+ */
+@Composable
+fun Tactile3DButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = 50.dp,
+    cornerRadius: Dp = 11.dp,
+    lipHeight: Dp = 4.dp,
+    fontSize: androidx.compose.ui.unit.TextUnit = 15.sp,
+    horizontalPadding: Dp = 18.dp,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressOffset by animateDpAsState(
+        targetValue = if (pressed && enabled) lipHeight - 0.5.dp else 0.dp,
+        animationSpec = tween(durationMillis = 60),
+        label = "tactile3dPress",
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+    val lipColor = if (enabled) Color(0xFF457524) else Color(0xFF2B2F2B)
+    val faceBrush = if (enabled) {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF96CE58), Color(0xFF6FA63B)),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(Color(0xFF464B46), Color(0xFF3A3F3A)),
+        )
+    }
+    val topHighlight = if (enabled) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f)
+    val contentColor = if (enabled) Color.White else Color.White.copy(alpha = 0.55f)
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .clip(shape)
+            .background(lipColor)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = lipHeight)
+                .offset(y = pressOffset)
+                .clip(shape)
+                .background(faceBrush)
+                .drawWithContent {
+                    drawContent()
+                    // Subtle glossy top bevel highlight
+                    drawLine(
+                        color = topHighlight,
+                        start = Offset(cornerRadius.toPx() * 0.5f, 1.dp.toPx()),
+                        end = Offset(size.width - cornerRadius.toPx() * 0.5f, 1.dp.toPx()),
+                        strokeWidth = 1.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+                .padding(horizontal = horizontalPadding),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = text,
+                    style = TextStyle(
+                        color = contentColor,
+                        fontSize = fontSize,
+                        fontWeight = FontWeight.ExtraBold,
+                        shadow = if (enabled) {
+                            Shadow(
+                                color = Color(0x45000000),
+                                offset = Offset(0f, 1.5f),
+                                blurRadius = 2.5f,
+                            )
+                        } else null,
+                    ),
+                    maxLines = 1,
+                )
+                if (trailingContent != null) {
+                    Spacer(Modifier.width(8.dp))
+                    trailingContent()
+                }
+            }
         }
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
@@ -108,6 +109,7 @@ fun StrictScheduleScreen(
     } else {
         ScheduleListView(
             schedules = state.strictSchedules,
+            onBack = onBack,
             onToggle = onToggleSchedule,
             onSelect = { item ->
                 editingItem = item
@@ -125,6 +127,7 @@ fun StrictScheduleScreen(
 @Composable
 private fun ScheduleListView(
     schedules: List<StrictScheduleItem>,
+    onBack: () -> Unit,
     onToggle: (id: String, enabled: Boolean) -> Unit,
     onSelect: (StrictScheduleItem) -> Unit,
     onAddNew: () -> Unit,
@@ -140,7 +143,22 @@ private fun ScheduleListView(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    Column(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
+                    Column(modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = scheme.onBackground,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Strict schedule",
                             fontSize = 30.sp,
@@ -205,6 +223,17 @@ private fun ScheduleListView(
                             onToggle = { checked -> onToggle(item.id, checked) },
                         )
                     }
+                    item {
+                        Text(
+                            text = "Tap + below to add another focus window",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.78f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -246,8 +275,8 @@ private fun ScheduleAlarmCard(
     onToggle: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val mainColor = if (item.enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.65f)
-    val periodColor = if (item.enabled) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.5f)
+    val mainColor = if (item.enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.85f)
+    val periodColor = if (item.enabled) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.70f)
     val (startTime, startAmPm) = splitTimePeriod(item.startMin)
     val (endTime, endAmPm) = splitTimePeriod(item.endMin)
 

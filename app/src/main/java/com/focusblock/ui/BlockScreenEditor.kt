@@ -441,7 +441,7 @@ fun BlockScreenEditor(
                                                     color = scheme.onSurfaceVariant,
                                                 )
                                                 Text(
-                                                    text = if (isTodayWins) "6 distractions · ~30m saved" else "Sat, 29 Nov at 11:00 PM",
+                                                    text = if (isTodayWins) "6 distractions · ~30m saved" else "Today at 9:15 PM",
                                                     fontSize = 8.sp,
                                                     color = scheme.primary,
                                                 )

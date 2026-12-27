@@ -14,11 +14,11 @@
 
 | Home | Protection & Ad Block | Detox & Customise |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="230" alt="Home Screen" /> | <img src="docs/screenshots/blocking_top.png" width="230" alt="Blocking Protection" /> | <img src="docs/screenshots/blocking_detox.png" width="230" alt="Detox Categories" /> |
+| <img src="docs/screenshots/home.png?v=2" width="230" alt="Home Screen" /> | <img src="docs/screenshots/blocking_top.png?v=2" width="230" alt="Blocking Protection" /> | <img src="docs/screenshots/blocking_detox.png?v=2" width="230" alt="Detox Categories" /> |
 
 | Statistics | Settings | Data & Privacy |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/statistics.png" width="230" alt="Statistics Screen" /> | <img src="docs/screenshots/settings.png" width="230" alt="Settings Screen" /> | <img src="docs/screenshots/data_privacy.png" width="230" alt="Data and Privacy Modal" /> |
+| <img src="docs/screenshots/statistics.png?v=2" width="230" alt="Statistics Screen" /> | <img src="docs/screenshots/settings.png?v=2" width="230" alt="Settings Screen" /> | <img src="docs/screenshots/data_privacy.png?v=2" width="230" alt="Data and Privacy Modal" /> |
 
 ---
 

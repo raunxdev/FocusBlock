@@ -591,28 +591,24 @@ fun BlockScreenEditor(
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
-                                val addShape = RoundedCornerShape(14.dp)
-                                Box(
+                                Tactile3DButton(
+                                    text = "+",
+                                    onClick = {
+                                        val q = newQuoteInput.trim()
+                                        if (q.isNotEmpty() && q !in customQuotes) {
+                                            customQuotes = customQuotes + q
+                                            newQuoteInput = ""
+                                        }
+                                    },
                                     modifier = Modifier
                                         .padding(top = 20.dp)
-                                        .size(48.dp)
-                                        .clip(addShape)
-                                        .background(greenGradientBrush(darkTheme = LocalIsDarkTheme.current))
-                                        .shapeClickable(addShape, pressedScale = 0.94f) {
-                                            val q = newQuoteInput.trim()
-                                            if (q.isNotEmpty() && q !in customQuotes) {
-                                                customQuotes = customQuotes + q
-                                                newQuoteInput = ""
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Add,
-                                        contentDescription = "Add custom quote",
-                                        tint = scheme.onPrimary,
-                                    )
-                                }
+                                        .width(50.dp),
+                                    height = 48.dp,
+                                    cornerRadius = 11.dp,
+                                    lipHeight = 3.dp,
+                                    fontSize = 20.sp,
+                                    horizontalPadding = 0.dp,
+                                )
                             }
                             AnimatedVisibility(
                                 visible = customQuotes.isNotEmpty(),
@@ -1018,35 +1014,30 @@ fun BlockScreenEditor(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(scheme.onSurface.copy(alpha = 0.08f))
-                        .clickable {
-                            title = state.blockTitle
-                            message = state.blockMessage
-                            buttonText = state.blockButtonText
-                            randomQuotes = state.randomQuotesEnabled
-                            bgPath = state.blockBackgroundPath
-                            bgDim = state.blockBackgroundDim
-                            goalEnabled = state.blockGoalEnabled
-                            goalText = state.blockGoalText
-                            cardStyle = state.blockCardStyle
-                            mindfulPause = state.mindfulPauseEnabled
-                            hapticPulse = state.hapticPulseEnabled
-                            quoteCategory = state.quoteCategory
-                            customQuotes = state.customQuotes
-                            minimalMode = state.blockMinimalMode
-                        }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                ) {
-                    Text(
-                        text = "Reset",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = scheme.onSurface,
-                    )
-                }
+                TactileSecondaryButton(
+                    text = "Reset",
+                    onClick = {
+                        title = state.blockTitle
+                        message = state.blockMessage
+                        buttonText = state.blockButtonText
+                        randomQuotes = state.randomQuotesEnabled
+                        bgPath = state.blockBackgroundPath
+                        bgDim = state.blockBackgroundDim
+                        goalEnabled = state.blockGoalEnabled
+                        goalText = state.blockGoalText
+                        cardStyle = state.blockCardStyle
+                        mindfulPause = state.mindfulPauseEnabled
+                        hapticPulse = state.hapticPulseEnabled
+                        quoteCategory = state.quoteCategory
+                        customQuotes = state.customQuotes
+                        minimalMode = state.blockMinimalMode
+                    },
+                    height = 38.dp,
+                    cornerRadius = 10.dp,
+                    lipHeight = 3.dp,
+                    fontSize = 13.sp,
+                    horizontalPadding = 14.dp,
+                )
                 Spacer(Modifier.width(6.dp))
                 Tactile3DButton(
                     text = "Save",

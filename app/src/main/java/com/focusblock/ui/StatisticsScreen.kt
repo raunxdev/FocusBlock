@@ -179,7 +179,7 @@ fun StatisticsScreen(
             }
         }
 
-        item { SectionLabel("Blocked") }
+        item { SectionLabel("All-time blocked by app") }
 
         if (mostBlocked.isEmpty()) {
             item {
@@ -190,6 +190,13 @@ fun StatisticsScreen(
         }
 
         items(mostBlocked) { (pkg, attempts, ads) ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val resolvedLabel = remember(pkg, labels) {
+                labels[pkg] ?: runCatching {
+                    val pm = context.packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }.getOrDefault(pkg)
+            }
             val subtitle = when {
                 attempts > 0 && ads > 0 -> "$attempts blocked · $ads ads & trackers"
                 ads > 0 -> "Ads & trackers blocked"
@@ -197,7 +204,7 @@ fun StatisticsScreen(
             }
             AppCardRow(
                 packageName = pkg,
-                title = labels[pkg] ?: pkg,
+                title = resolvedLabel,
                 subtitle = subtitle,
             ) {
                 Text(

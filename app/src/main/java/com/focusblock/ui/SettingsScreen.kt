@@ -126,7 +126,7 @@ fun SettingsScreen(
                         SettingsRow(
                             icon = ModernIcons.Dns,
                             title = "DNS filtering",
-                            subtitle = "Local domain filter · disable Private DNS if bypassed",
+                            subtitle = "Local filter · turn off Private DNS",
                             showChevron = false,
                             onClick = onToggleDns,
                             trailing = {
@@ -240,7 +240,7 @@ private fun AccentPickerRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 text = "Accent color",
                 style = MaterialTheme.typography.titleSmall,
@@ -519,7 +519,7 @@ private fun SettingsRow(
             modifier = Modifier.size(26.dp),
         )
         Spacer(Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleSmall,

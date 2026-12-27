@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -208,22 +209,31 @@ private fun ScheduleListView(
             }
         }
 
+        val fabAccent = com.focusblock.ui.theme.LocalAccentPreset.current
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 24.dp)
                 .size(58.dp)
                 .clip(CircleShape)
-                .background(greenGradientBrush(darkTheme = LocalIsDarkTheme.current))
+                .background(fabAccent.lip)
                 .shapeClickable(CircleShape, pressedScale = 0.94f, onClick = onAddNew),
-            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = "Add schedule",
-                tint = scheme.onPrimary,
-                modifier = Modifier.size(28.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 4.dp)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(fabAccent.light, fabAccent.dark))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Add schedule",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
         }
     }
 }

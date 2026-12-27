@@ -127,11 +127,11 @@ enum class AccentPreset(
         base = Color(0xFF81B64C),
         dark = Color(0xFF6FA63B),
         lip = Color(0xFF457524),
-        gradStartDark = Color(0xFF80A900),
-        gradEndDark = Color(0xFF009D7B),
-        gradStartLight = Color(0xFF7AD626),
-        gradEndLight = Color(0xFF2B5E0B),
-        darkPrimary = Color(0xFFA8F04F),
+        gradStartDark = Color(0xFF92CB54),
+        gradEndDark = Color(0xFF5D9A2E),
+        gradStartLight = Color(0xFF8FD14F),
+        gradEndLight = Color(0xFF4E8621),
+        darkPrimary = Color(0xFF96CE58),
         lightPrimary = Color(0xFF4C8A16),
         darkContainer = Color(0xFF1B2913),
         lightContainer = Color(0xFFDBF3C0),
@@ -210,9 +210,13 @@ enum class AccentPreset(
 val LocalIsDarkTheme = compositionLocalOf { true }
 val LocalAccentPreset = compositionLocalOf { AccentPreset.LIME }
 
+/** Updated by [FocusBlockTheme] so legacy `greenGradientBrush(darkTheme)` callers stay accent-synced live. */
+@Volatile
+var activeAccentPreset: AccentPreset = AccentPreset.LIME
+
 fun greenGradientBrush(
     darkTheme: Boolean,
-    accent: AccentPreset = AccentPreset.LIME,
+    accent: AccentPreset = activeAccentPreset,
 ): Brush = Brush.horizontalGradient(
     colors = if (darkTheme) {
         listOf(accent.gradStartDark, accent.gradEndDark)
@@ -232,6 +236,7 @@ fun FocusBlockTheme(
     content: @Composable () -> Unit,
 ) {
     val accent = AccentPreset.fromKey(accentKey)
+    activeAccentPreset = accent
     val scheme = if (darkTheme) {
         DarkScheme.copy(
             primary = accent.darkPrimary,

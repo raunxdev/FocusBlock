@@ -392,28 +392,13 @@ private fun PinSetupDialog(
                         Text("Cancel", color = scheme.onSurface)
                     }
                     val saveShape = RoundedCornerShape(14.dp)
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp)
-                            .clip(saveShape)
-                            .then(
-                                if (valid) {
-                                    Modifier
-                                        .background(greenGradientBrush(darkTheme = LocalIsDarkTheme.current))
-                                        .shapeClickable(saveShape, pressedScale = 0.97f) { onConfirm(pin) }
-                                } else {
-                                    Modifier.background(scheme.onSurface.copy(alpha = 0.12f))
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "Save",
-                            color = if (valid) scheme.onPrimary else scheme.onSurfaceVariant.copy(alpha = 0.55f),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                    Tactile3DButton(
+                        text = "Save",
+                        onClick = { onConfirm(pin) },
+                        enabled = valid,
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp,
+                    )
                 }
             }
         }

@@ -118,6 +118,61 @@ fun HistoryScreen(
 
     val grouped = entries.groupBy { it.dayHeader }
 
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    if (showClearConfirm) {
+        Dialog(onDismissRequest = { showClearConfirm = false }) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = scheme.surface,
+                tonalElevation = 0.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, scheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(22.dp)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                ) {
+                    Text(
+                        text = "Clear all history?",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        text = "This removes all logged blocked attempts from your device. Your block rules stay untouched.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TactileSecondaryButton(
+                            text = "Cancel",
+                            onClick = { showClearConfirm = false },
+                            modifier = Modifier.weight(1f),
+                            height = 46.dp,
+                        )
+                        Tactile3DButton(
+                            text = "Clear all",
+                            onClick = {
+                                showClearConfirm = false
+                                showFilterSheet = false
+                                onClear()
+                            },
+                            modifier = Modifier.weight(1f),
+                            height = 46.dp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     if (showFilterSheet) {
         var draftToday by remember { mutableStateOf(filterOnlyToday) }
         var draftSites by remember { mutableStateOf(filterOnlySites) }
@@ -146,13 +201,32 @@ fun HistoryScreen(
                     HistoryFilterCheckRow("Today only", draftToday) { draftToday = it }
                     HistoryFilterCheckRow("Websites & domains", draftSites) { draftSites = it }
                     HistoryFilterCheckRow("Apps & keywords", draftApps) { draftApps = it }
-                    Spacer(Modifier.height(18.dp))
+                    if (allEntries.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(scheme.error.copy(alpha = 0.10f))
+                                .clickable { showClearConfirm = true }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Clear history",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.error,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         TactileSecondaryButton(
-                            text = "Reset",
+                            text = "Reset filters",
                             onClick = {
                                 draftToday = false
                                 draftSites = false
